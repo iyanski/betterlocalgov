@@ -115,6 +115,11 @@
 }
 
 /* Checklist styling */
+/* --header-height is set by Navbar; keeps #anchor targets clear of the sticky header */
+html {
+  scroll-padding-top: calc(var(--header-height, 0px) + 1.5rem);
+}
+
 .task-list-item {
   @apply text-base text-gray-700 leading-relaxed relative flex items-start gap-3 font-sans rounded-md mb-5 transition-all duration-200 border border-transparent cursor-pointer items-center;
 }

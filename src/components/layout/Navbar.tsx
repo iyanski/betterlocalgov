@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   Menu,
@@ -33,6 +33,23 @@ const NavIcon: React.FC<{ name?: string; className?: string }> = ({
 const Navbar: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const headerRef = useRef<HTMLElement>(null);
+
+  // Publish the sticky header's height so in-page anchors and sticky
+  // sidebars can clear it (see --header-height in index.css).
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty('--header-height', `${header.offsetHeight}px`);
+    });
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--header-height');
+    };
+  }, []);
   const { t, i18n } = useTranslation('common');
 
   const toggleMenu = () => {
@@ -56,7 +73,10 @@ const Navbar: React.FC = () => {
   };
 
   return (
-    <nav className="bg-white border-b-2 border-kapwa-brand-900 sticky top-0 z-50">
+    <nav
+      ref={headerRef}
+      className="bg-white border-b-2 border-kapwa-brand-900 sticky top-0 z-50"
+    >
       {/* Top bar with language switcher and additional links */}
       <div className="bg-kapwa-brand-950 text-white">
         <div className="container-gov flex justify-start sm:justify-end items-center h-9 overflow-x-auto">

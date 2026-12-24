@@ -4,7 +4,7 @@ import { Heading } from '../components/ui/Heading';
 import { Text } from '../components/ui/Text';
 import { Banner } from '@bettergov/kapwa/banner';
 import { useParams } from 'react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -24,6 +24,18 @@ import {
   type CategoryIndex,
 } from '../data/yamlLoader';
 import SEO from '../components/SEO';
+import OnThisPage from '../components/ui/OnThisPage';
+import { extractHeadings } from '../lib/headings';
+
+// A sidebar only earns its place once there is somewhere to jump to
+const MIN_SIDEBAR_HEADINGS = 2;
+
+const plainText = (markdown: string) =>
+  markdown
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(\*\*|__|`)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 interface DocumentProps {
   theme?: string;
@@ -122,6 +134,19 @@ export default function Document({
     loadContent();
   }, [documentSlug, category, categoryType, lang]);
 
+  const headings = useMemo(
+    () => (markdownContent ? extractHeadings(markdownContent.content) : []),
+    [markdownContent]
+  );
+
+  // Content loads asynchronously, so the browser can't honour a #section in
+  // the URL on its own; jump to it once the article is rendered.
+  useEffect(() => {
+    if (!markdownContent || !window.location.hash) return;
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    document.getElementById(id)?.scrollIntoView();
+  }, [markdownContent]);
+
   if (missingParams) {
     return (
       <Section className="p-3 mb-12">
@@ -219,31 +244,43 @@ export default function Document({
     return null;
   }
 
+  const showSidebar = headings.length >= MIN_SIDEBAR_HEADINGS;
+
   return (
     <>
       <SEO
         title={markdownContent.title || documentSlug}
         description={
-          markdownContent.description ||
-          `Government service information for ${documentSlug}`
+          markdownContent.description
+            ? plainText(markdownContent.description)
+            : `Government service information for ${documentSlug}`
         }
         keywords={`${documentSlug}, government services, public services, local government`}
       />
       <Section className="p-3 mb-12">
         <Breadcrumbs className="mb-8" items={breadcrumbs} />
-        <Card className="mb-8 markdown-content">
-          <CardHeader>
-            {markdownContent.description && (
-              <CardContent>{markdownContent.description}</CardContent>
-            )}
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              components={markdownComponents}
-            >
-              {markdownContent.content}
-            </ReactMarkdown>
-          </CardHeader>
-        </Card>
+        <div
+          className={
+            showSidebar
+              ? 'lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start lg:gap-10'
+              : undefined
+          }
+        >
+          {showSidebar && <OnThisPage headings={headings} />}
+          <Card className="mb-8 min-w-0 markdown-content">
+            <CardHeader>
+              {markdownContent.description && (
+                <CardContent>{markdownContent.description}</CardContent>
+              )}
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                components={markdownComponents}
+              >
+                {markdownContent.content}
+              </ReactMarkdown>
+            </CardHeader>
+          </Card>
+        </div>
       </Section>
     </>
   );
